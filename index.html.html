@@ -1,0 +1,628 @@
+<!-- Chosen Palette: Corporate Slate & Gold (Background: Warm Neutral #f8fafc, Primary: Slate #0f172a, Accent: Gold #d97706, Success: Emerald #10b981) -->
+<!-- Application Structure Plan: 
+    1. Header: Professional branding.
+    2. Executive Summary (Hero): Immediate hook regarding the loss of profit due to intuition-based purchasing.
+    3. Interactive Simulator (The Core): A 2-column dashboard. Left side: Sliders to adjust constraints (Capital, Space, Weight) allowing the user to explore "What if?" scenarios. Right side: Dynamic Linear Programming Chart (Visualizing the feasible region and optimal vertex) + Live Key Metrics (Max Profit, Units to Buy).
+    4. Detailed Analysis Section: Breakdown of the specific "El Antojo" case data (Costs, Margins) using comparison cards and resource usage bars.
+    5. Strategic Recommendations: Actionable advice based on the optimal solution.
+    6. Footer: Credits.
+    Rationale: This structure moves from the "Why" (Summary) to the "How" (Simulator) to the "What" (Analysis), engaging the user first with interaction before explaining the static details.
+-->
+<!-- Visualization & Content Choices:
+    1. Dynamic LP Graph (Chart.js Scatter/Line): Displays the constraints as lines and the optimal solution as a point. Goal: Visualize the mathematical "cutting" of the feasible space. Interaction: Updates live with sliders. Justification: Standard way to teach LP, made interactive.
+    2. Resource Utilization Gauge (HTML/CSS Bars): Shows % of Capital, Space, and Weight used. Goal: Identify bottlenecks (Shadow Prices) and Slack. Interaction: Updates with simulator.
+    3. ROI Comparison (HTML Grid): Static comparison of Chocolate vs. Vanilla. Goal: Justify why Chocolate is preferred.
+    CONFIRMATION: NO SVG graphics used. NO Mermaid JS used.
+-->
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Optimización: El Antojo</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        h1, h2, h3 {
+            font-family: 'Playfair Display', serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 100%;
+            height: 400px;
+            margin: 0 auto;
+        }
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 300px;
+            }
+        }
+        .slider-thumb::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #d97706;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white py-6 shadow-lg">
+        <div class="container mx-auto px-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-bold text-amber-500"><i class="fas fa-chart-line mr-2"></i>OptiDulce</h1>
+                <p class="text-slate-400 text-xs tracking-widest uppercase">Sistema de Inteligencia Logística - Caso "El Antojo"</p>
+            </div>
+            <div class="text-right hidden md:block">
+                <p class="text-sm font-semibold">Investigación de Operaciones</p>
+                <p class="text-xs text-slate-400">Modelo de Programación Lineal</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8 space-y-12">
+
+        <!-- Section 1: Introduction & Context -->
+        <section class="text-center max-w-4xl mx-auto mb-12">
+            <div class="bg-white p-8 rounded-2xl shadow-sm border-l-4 border-amber-500">
+                <h2 class="text-3xl font-bold text-slate-800 mb-4">El Costo de la Intuición</h2>
+                <p class="text-lg text-slate-600 leading-relaxed mb-6">
+                    Muchos comerciantes pierden hasta un <strong>20% de margen</strong> por comprar mercadería basándose en corazonadas en lugar de datos. 
+                    En este dashboard interactivo, analizamos el caso de la <strong>Dulcería "El Antojo"</strong>, demostrando cómo un modelo matemático simple puede optimizar la compra de dos productos (Galletas de Chocolate y Vainilla) bajo estrictas restricciones de <strong>Capital, Espacio y Transporte</strong>.
+                </p>
+                <div class="flex justify-center gap-4 text-sm font-semibold text-slate-500">
+                    <span class="px-3 py-1 bg-slate-100 rounded-full"><i class="fas fa-bullseye text-amber-500 mr-2"></i>Objetivo: Maximizar Z (Utilidad)</span>
+                    <span class="px-3 py-1 bg-slate-100 rounded-full"><i class="fas fa-ruler-combined text-blue-500 mr-2"></i>Restricciones: 3</span>
+                    <span class="px-3 py-1 bg-slate-100 rounded-full"><i class="fas fa-cubes text-purple-500 mr-2"></i>Variables: 2</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Interactive Simulator -->
+        <!-- Context: This is the core functional area. It allows users to manipulate the constraints defined in the report (Capital, Space, Weight) and see real-time changes in the Optimal Solution. This fulfills the "Wow" factor and educational goal. -->
+        <section id="simulator">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">Simulador de Decisiones</h2>
+                    <p class="text-slate-500 text-sm">Ajusta los recursos disponibles para ver cómo cambia la compra óptima.</p>
+                </div>
+                <button onclick="resetSim()" class="mt-4 md:mt-0 px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-sm transition font-semibold">
+                    <i class="fas fa-undo mr-2"></i>Restablecer Caso Base
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                
+                <!-- Controls Panel -->
+                <div class="lg:col-span-4 space-y-6">
+                    <div class="glass-panel p-6 rounded-xl">
+                        <h3 class="text-lg font-bold text-slate-800 mb-4 border-b pb-2">Restricciones (Recursos)</h3>
+                        
+                        <!-- Slider: Capital -->
+                        <div class="mb-6 group">
+                            <div class="flex justify-between mb-2">
+                                <label class="text-sm font-semibold text-slate-700"><i class="fas fa-wallet text-emerald-600 mr-2"></i>Capital (S/)</label>
+                                <span id="val-cap" class="text-sm font-bold text-emerald-600">500</span>
+                            </div>
+                            <input type="range" id="input-cap" min="100" max="1000" value="500" step="10" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                            <p class="text-xs text-slate-400 mt-1">Presupuesto para compra.</p>
+                        </div>
+
+                        <!-- Slider: Space -->
+                        <div class="mb-6 group">
+                            <div class="flex justify-between mb-2">
+                                <label class="text-sm font-semibold text-slate-700"><i class="fas fa-warehouse text-blue-600 mr-2"></i>Espacio (m²)</label>
+                                <span id="val-space" class="text-sm font-bold text-blue-600">30</span>
+                            </div>
+                            <input type="range" id="input-space" min="10" max="100" value="30" step="1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                            <p class="text-xs text-slate-400 mt-1">Capacidad del estante/almacén.</p>
+                        </div>
+
+                        <!-- Slider: Weight -->
+                        <div class="mb-6 group">
+                            <div class="flex justify-between mb-2">
+                                <label class="text-sm font-semibold text-slate-700"><i class="fas fa-truck text-purple-600 mr-2"></i>Transporte (Kg)</label>
+                                <span id="val-weight" class="text-sm font-bold text-purple-600">108</span>
+                            </div>
+                            <input type="range" id="input-weight" min="50" max="300" value="108" step="1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                            <p class="text-xs text-slate-400 mt-1">Capacidad de carga del vehículo.</p>
+                        </div>
+                    </div>
+
+                    <!-- Live Analysis Card -->
+                    <div class="glass-panel p-6 rounded-xl bg-slate-50">
+                        <h3 class="text-sm font-bold text-slate-500 uppercase tracking-widest mb-4">Estado de Recursos</h3>
+                        <div class="space-y-4">
+                            <!-- Capital Usage -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span>Capital Usado</span>
+                                    <span id="usage-cap-text">100%</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-2">
+                                    <div id="bar-cap" class="bg-emerald-500 h-2 rounded-full" style="width: 100%"></div>
+                                </div>
+                            </div>
+                            <!-- Space Usage -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span>Espacio Usado</span>
+                                    <span id="usage-space-text">62%</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-2">
+                                    <div id="bar-space" class="bg-blue-500 h-2 rounded-full" style="width: 62%"></div>
+                                </div>
+                            </div>
+                            <!-- Weight Usage -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span>Peso Usado</span>
+                                    <span id="usage-weight-text">23%</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-2">
+                                    <div id="bar-weight" class="bg-purple-500 h-2 rounded-full" style="width: 23%"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="constraint-msg" class="mt-4 text-xs p-2 bg-amber-100 text-amber-800 rounded border border-amber-200">
+                            <i class="fas fa-exclamation-triangle mr-1"></i> El <strong>Capital</strong> es el recurso limitante (Cuello de Botella).
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visualization Area -->
+                <div class="lg:col-span-8 space-y-6">
+                    
+                    <!-- KPI Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-white p-5 rounded-xl shadow border-b-4 border-amber-500">
+                            <p class="text-xs text-slate-400 uppercase font-bold">Ganancia Máxima (Z)</p>
+                            <h4 id="res-profit" class="text-3xl font-bold text-slate-800">S/ 125.00</h4>
+                            <p class="text-xs text-green-500 mt-1"><i class="fas fa-arrow-up"></i> Óptimo</p>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl shadow border-b-4 border-slate-600">
+                            <p class="text-xs text-slate-400 uppercase font-bold">Comprar Chocolate</p>
+                            <h4 id="res-x1" class="text-3xl font-bold text-slate-800">125</h4>
+                            <p class="text-xs text-slate-500 mt-1">Paquetes (X1)</p>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl shadow border-b-4 border-slate-300">
+                            <p class="text-xs text-slate-400 uppercase font-bold">Comprar Vainilla</p>
+                            <h4 id="res-x2" class="text-3xl font-bold text-slate-400">0</h4>
+                            <p class="text-xs text-slate-500 mt-1">Paquetes (X2)</p>
+                        </div>
+                    </div>
+
+                    <!-- Chart -->
+                    <div class="bg-white p-4 rounded-xl shadow h-full relative">
+                        <h3 class="text-sm font-bold text-slate-500 absolute top-4 left-4">Región Factible & Solución Óptima</h3>
+                        <div class="chart-container">
+                            <canvas id="lpChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Data Breakdown (Static Analysis) -->
+        <section class="border-t border-slate-200 pt-12">
+            <h2 class="text-2xl font-bold text-slate-800 mb-6 text-center">Análisis de Variables</h2>
+            <p class="text-center text-slate-500 max-w-2xl mx-auto mb-10">¿Por qué el modelo prefiere el Chocolate? Analicemos los datos unitarios ingresados al sistema.</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+                <!-- Chocolate Card -->
+                <div class="bg-white rounded-xl overflow-hidden shadow-lg transform transition hover:-translate-y-1">
+                    <div class="bg-slate-800 p-4 text-white flex justify-between items-center">
+                        <h3 class="font-bold text-lg"><i class="fas fa-cookie-bite mr-2 text-amber-500"></i>Chocolate (X1)</h3>
+                        <span class="bg-green-500 text-xs px-2 py-1 rounded font-bold">GANADOR</span>
+                    </div>
+                    <div class="p-6">
+                        <div class="flex justify-between items-center mb-4 pb-4 border-b border-slate-100">
+                            <span class="text-slate-500">Costo Compra</span>
+                            <span class="font-bold text-slate-800">S/ 4.00</span>
+                        </div>
+                        <div class="flex justify-between items-center mb-4 pb-4 border-b border-slate-100">
+                            <span class="text-slate-500">Utilidad Neta</span>
+                            <span class="font-bold text-green-600 text-xl">S/ 1.00</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 text-xs text-slate-500 bg-slate-50 p-3 rounded">
+                            <div><i class="fas fa-box mr-1"></i> Espacio: 0.15 m²</div>
+                            <div><i class="fas fa-weight-hanging mr-1"></i> Peso: 0.20 kg</div>
+                        </div>
+                        <div class="mt-4 text-center">
+                            <span class="text-xs font-bold text-slate-400 uppercase">Retorno (ROI)</span>
+                            <div class="text-amber-500 font-bold">25%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vanilla Card -->
+                <div class="bg-white rounded-xl overflow-hidden shadow-lg transform transition hover:-translate-y-1 opacity-80">
+                    <div class="bg-slate-600 p-4 text-white flex justify-between items-center">
+                        <h3 class="font-bold text-lg"><i class="fas fa-cookie mr-2 text-slate-300"></i>Vainilla (X2)</h3>
+                        <span class="bg-slate-400 text-xs px-2 py-1 rounded font-bold">NO OPTIMO</span>
+                    </div>
+                    <div class="p-6">
+                        <div class="flex justify-between items-center mb-4 pb-4 border-b border-slate-100">
+                            <span class="text-slate-500">Costo Compra</span>
+                            <span class="font-bold text-slate-800">S/ 2.50</span>
+                        </div>
+                        <div class="flex justify-between items-center mb-4 pb-4 border-b border-slate-100">
+                            <span class="text-slate-500">Utilidad Neta</span>
+                            <span class="font-bold text-green-600 text-xl">S/ 0.60</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 text-xs text-slate-500 bg-slate-50 p-3 rounded">
+                            <div><i class="fas fa-box mr-1"></i> Espacio: 0.10 m²</div>
+                            <div><i class="fas fa-weight-hanging mr-1"></i> Peso: 0.15 kg</div>
+                        </div>
+                        <div class="mt-4 text-center">
+                            <span class="text-xs font-bold text-slate-400 uppercase">Retorno (ROI)</span>
+                            <div class="text-slate-500 font-bold">24%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Strategic Recommendations -->
+        <section class="bg-slate-900 rounded-2xl p-8 md:p-12 text-white shadow-2xl">
+            <h2 class="text-3xl font-bold mb-8 text-center text-amber-500">Estrategia Ganadora</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="text-center">
+                    <div class="w-16 h-16 bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-4 text-amber-500 text-2xl">
+                        <i class="fas fa-chart-pie"></i>
+                    </div>
+                    <h3 class="font-bold text-lg mb-2">Priorizar Rentabilidad</h3>
+                    <p class="text-slate-400 text-sm">Aunque el chocolate es más caro por unidad, ofrece mejor retorno. No diluir el capital en productos de menor margen solo porque son "más baratos".</p>
+                </div>
+                <div class="text-center">
+                    <div class="w-16 h-16 bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-400 text-2xl">
+                        <i class="fas fa-truck-loading"></i>
+                    </div>
+                    <h3 class="font-bold text-lg mb-2">No Llenar por Llenar</h3>
+                    <p class="text-slate-400 text-sm">Transportar aire es más rentable que transportar Vainilla si eso significa sacrificar presupuesto que podría usarse en Chocolate. La eficiencia > ocupación.</p>
+                </div>
+                <div class="text-center">
+                    <div class="w-16 h-16 bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-4 text-emerald-400 text-2xl">
+                        <i class="fas fa-hand-holding-usd"></i>
+                    </div>
+                    <h3 class="font-bold text-lg mb-2">Financiamiento</h3>
+                    <p class="text-slate-400 text-sm">El "Capital" es su única limitante real. Invertir en almacenes o camiones más grandes no aumentará sus ganancias hoy; conseguir más efectivo sí.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-950 text-slate-500 py-8 text-center text-sm">
+        <p class="mb-2">© 2024 Optimización de Negocios - Universidad Nacional de San Agustín</p>
+        <p>Desarrollado para el curso de Investigación de Operaciones</p>
+    </footer>
+
+    <!-- Logic Script -->
+    <script>
+        // --- State Management ---
+        const state = {
+            constraints: {
+                capital: 500,
+                space: 30,
+                weight: 108
+            },
+            coeffs: {
+                x1: { cost: 4, space: 0.15, weight: 0.2, profit: 1 },
+                x2: { cost: 2.5, space: 0.10, weight: 0.15, profit: 0.6 }
+            },
+            results: {
+                x1: 0,
+                x2: 0,
+                z: 0
+            }
+        };
+
+        // --- Chart Instance ---
+        let lpChartInstance = null;
+
+        // --- Core Optimization Logic (Simplex-ish for 2 variables) ---
+        function solveLP() {
+            const C = state.constraints.capital;
+            const S = state.constraints.space;
+            const W = state.constraints.weight;
+            
+            const p1 = state.coeffs.x1;
+            const p2 = state.coeffs.x2;
+
+            // Define lines as Ax + By = K
+            const lines = [
+                { A: p1.cost, B: p2.cost, K: C, label: "Capital" },
+                { A: p1.space, B: p2.space, K: S, label: "Space" },
+                { A: p1.weight, B: p2.weight, K: W, label: "Weight" },
+                { A: 1, B: 0, K: 0, label: "X-Axis" }, // x >= 0
+                { A: 0, B: 1, K: 0, label: "Y-Axis" }  // y >= 0
+            ];
+
+            // Find all intersections between lines
+            let points = [];
+            
+            // Add origin
+            points.push({x: 0, y: 0});
+
+            // Intercepts with axes for each constraint
+            lines.forEach(line => {
+                if(line.A !== 0) points.push({ x: line.K / line.A, y: 0 }); // X-intercept
+                if(line.B !== 0) points.push({ x: 0, y: line.K / line.B }); // Y-intercept
+            });
+
+            // Intersections between constraint lines (Cramer's Rule / Determinant)
+            for(let i=0; i<3; i++) {
+                for(let j=i+1; j<3; j++) {
+                    const L1 = lines[i];
+                    const L2 = lines[j];
+                    const det = L1.A * L2.B - L2.A * L1.B;
+                    if (Math.abs(det) > 0.000001) {
+                        const x = (L1.K * L2.B - L2.K * L1.B) / det;
+                        const y = (L1.A * L2.K - L2.A * L1.K) / det;
+                        points.push({x, y});
+                    }
+                }
+            }
+
+            // Filter points: Must satisfy ALL constraints (x >= 0, y >= 0 included implicitly or checked)
+            const feasiblePoints = points.filter(p => {
+                const tolerance = 0.001;
+                if (p.x < -tolerance || p.y < -tolerance) return false;
+                
+                const checkCap = (p.x * p1.cost + p.y * p2.cost) <= C + tolerance;
+                const checkSpace = (p.x * p1.space + p.y * p2.space) <= S + tolerance;
+                const checkWeight = (p.x * p1.weight + p.y * p2.weight) <= W + tolerance;
+                
+                return checkCap && checkSpace && checkWeight;
+            });
+
+            // Find Max Z
+            let maxZ = -1;
+            let bestPoint = {x: 0, y: 0};
+
+            feasiblePoints.forEach(p => {
+                const z = p.x * p1.profit + p.y * p2.profit;
+                if (z > maxZ) {
+                    maxZ = z;
+                    bestPoint = p;
+                }
+            });
+
+            state.results.x1 = bestPoint.x;
+            state.results.x2 = bestPoint.y;
+            state.results.z = maxZ;
+
+            return bestPoint;
+        }
+
+        // --- UI Update Functions ---
+        function updateUI() {
+            // Run Solver
+            const optimal = solveLP();
+            
+            // Update Text
+            document.getElementById('res-profit').innerText = `S/ ${optimal.x * state.coeffs.x1.profit + optimal.y * state.coeffs.x2.profit > 0 ? (optimal.x * state.coeffs.x1.profit + optimal.y * state.coeffs.x2.profit).toFixed(2) : "0.00"}`;
+            document.getElementById('res-x1').innerText = Math.floor(optimal.x); // Display as integer for simplicity in UI, though logic supports float
+            document.getElementById('res-x2').innerText = Math.floor(optimal.y);
+
+            document.getElementById('val-cap').innerText = state.constraints.capital;
+            document.getElementById('val-space').innerText = state.constraints.space;
+            document.getElementById('val-weight').innerText = state.constraints.weight;
+
+            // Update Bars & Slack Analysis
+            const usedCap = (optimal.x * state.coeffs.x1.cost + optimal.y * state.coeffs.x2.cost);
+            const usedSpace = (optimal.x * state.coeffs.x1.space + optimal.y * state.coeffs.x2.space);
+            const usedWeight = (optimal.x * state.coeffs.x1.weight + optimal.y * state.coeffs.x2.weight);
+
+            const pctCap = (usedCap / state.constraints.capital) * 100;
+            const pctSpace = (usedSpace / state.constraints.space) * 100;
+            const pctWeight = (usedWeight / state.constraints.weight) * 100;
+
+            updateBar('bar-cap', 'usage-cap-text', pctCap);
+            updateBar('bar-space', 'usage-space-text', pctSpace);
+            updateBar('bar-weight', 'usage-weight-text', pctWeight);
+
+            // Constraint Message
+            const msgEl = document.getElementById('constraint-msg');
+            if (pctCap > 99) {
+                msgEl.innerHTML = '<i class="fas fa-exclamation-triangle mr-1"></i> El <strong>Capital</strong> es el recurso limitante principal.';
+                msgEl.className = "mt-4 text-xs p-2 bg-emerald-100 text-emerald-800 rounded border border-emerald-200";
+            } else if (pctSpace > 99) {
+                msgEl.innerHTML = '<i class="fas fa-warehouse mr-1"></i> El <strong>Espacio</strong> es ahora su principal problema.';
+                msgEl.className = "mt-4 text-xs p-2 bg-blue-100 text-blue-800 rounded border border-blue-200";
+            } else if (pctWeight > 99) {
+                msgEl.innerHTML = '<i class="fas fa-truck mr-1"></i> El <strong>Transporte</strong> limita su crecimiento.';
+                msgEl.className = "mt-4 text-xs p-2 bg-purple-100 text-purple-800 rounded border border-purple-200";
+            } else {
+                 msgEl.innerHTML = '<i class="fas fa-check mr-1"></i> Operación balanceada.';
+                 msgEl.className = "mt-4 text-xs p-2 bg-gray-100 text-gray-800 rounded border border-gray-200";
+            }
+
+            // Update Chart
+            updateChart(optimal);
+        }
+
+        function updateBar(barId, textId, pct) {
+            const bar = document.getElementById(barId);
+            const text = document.getElementById(textId);
+            
+            // Cap at 100 for visuals (numerical errors sometimes give 100.0001)
+            let displayPct = Math.min(pct, 100).toFixed(1);
+            
+            bar.style.width = `${displayPct}%`;
+            text.innerText = `${displayPct}%`;
+        }
+
+        function updateChart(optimalPoint) {
+            if (!lpChartInstance) return;
+
+            // Generate Line Data points (calculate intercepts)
+            // Line: Ax + By = K  => y = (K - Ax)/B
+            // We plot from x=0 to x=max reasonable value
+            
+            const maxAxis = 250; // Fixed scale for stability
+            
+            const getLineData = (A, B, K) => {
+                if (B === 0) return [{x: K/A, y:0}, {x: K/A, y: maxAxis}]; // Vertical line
+                return [
+                    {x: 0, y: K/B},
+                    {x: maxAxis, y: (K - A*maxAxis)/B}
+                ];
+            };
+
+            const capLine = getLineData(state.coeffs.x1.cost, state.coeffs.x2.cost, state.constraints.capital);
+            const spaceLine = getLineData(state.coeffs.x1.space, state.coeffs.x2.space, state.constraints.space);
+            const weightLine = getLineData(state.coeffs.x1.weight, state.coeffs.x2.weight, state.constraints.weight);
+
+            lpChartInstance.data.datasets[0].data = capLine;
+            lpChartInstance.data.datasets[1].data = spaceLine;
+            lpChartInstance.data.datasets[2].data = weightLine;
+            
+            // Optimal Point
+            lpChartInstance.data.datasets[3].data = [{x: optimalPoint.x, y: optimalPoint.y}];
+
+            lpChartInstance.update('none'); // Update without animation for slider performance
+        }
+
+        // --- Initialization ---
+        function initChart() {
+            const ctx = document.getElementById('lpChart').getContext('2d');
+            
+            lpChartInstance = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: 'Límite Capital',
+                            data: [],
+                            borderColor: '#10b981', // Emerald
+                            borderWidth: 2,
+                            showLine: true,
+                            fill: false,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Límite Espacio',
+                            data: [],
+                            borderColor: '#3b82f6', // Blue
+                            borderWidth: 2,
+                            showLine: true,
+                            fill: false,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Límite Peso',
+                            data: [],
+                            borderColor: '#a855f7', // Purple
+                            borderWidth: 2,
+                            showLine: true,
+                            fill: false,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Solución Óptima',
+                            data: [],
+                            backgroundColor: '#d97706', // Amber
+                            pointRadius: 8,
+                            pointHoverRadius: 10
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'bottom',
+                            min: 0,
+                            max: 200,
+                            title: { display: true, text: 'Galletas Chocolate (X1)' }
+                        },
+                        y: {
+                            min: 0,
+                            max: 250,
+                            title: { display: true, text: 'Galletas Vainilla (X2)' }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `(${context.parsed.x.toFixed(1)}, ${context.parsed.y.toFixed(1)})`;
+                                }
+                            }
+                        },
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Event Listeners ---
+        document.getElementById('input-cap').addEventListener('input', (e) => {
+            state.constraints.capital = parseFloat(e.target.value);
+            updateUI();
+        });
+        document.getElementById('input-space').addEventListener('input', (e) => {
+            state.constraints.space = parseFloat(e.target.value);
+            updateUI();
+        });
+        document.getElementById('input-weight').addEventListener('input', (e) => {
+            state.constraints.weight = parseFloat(e.target.value);
+            updateUI();
+        });
+
+        function resetSim() {
+            document.getElementById('input-cap').value = 500;
+            document.getElementById('input-space').value = 30;
+            document.getElementById('input-weight').value = 108;
+            
+            state.constraints.capital = 500;
+            state.constraints.space = 30;
+            state.constraints.weight = 108;
+            
+            updateUI();
+        }
+
+        // Start
+        window.addEventListener('load', () => {
+            initChart();
+            updateUI();
+        });
+
+    </script>
+</body>
+</html>
